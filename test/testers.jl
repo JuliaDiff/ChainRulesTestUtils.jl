@@ -630,6 +630,52 @@ end
         end
     end
 
+    @testset "check_thunked_output_tangent_fields" begin
+        pair(x) = (x, 2x)
+        function ChainRulesCore.rrule(::typeof(pair), x)
+            combine(a::Real, b::Real) = a + 2b
+            function pair_pullback(Δ)
+                a, b = unthunk(Δ)
+                return NoTangent(), combine(a, b)
+            end
+            return pair(x), pair_pullback
+        end
+        # Destructuring works for a thunk around the tuple, but exposes thunked fields.
+        test_rrule(pair, 3.0)
+        for seed in ((1.0, 2.0), Tangent{Tuple{Float64,Float64}}(1.0, 2.0))
+            @test errors(r"MethodError.*Thunk") do
+                test_rrule(
+                    pair, 3.0; output_tangent=seed, check_thunked_output_tangent_fields=true
+                )
+            end
+        end
+
+        named_pair(x) = (a=x, b=2x)
+        function ChainRulesCore.rrule(::typeof(named_pair), x)
+            back(Δ) = (NoTangent(), unthunk(Δ).a + 2 * unthunk(Δ).b)
+            return named_pair(x), back
+        end
+        named_seed = (a=1.0, b=2.0)
+        test_rrule(
+            named_pair, 3.0; output_tangent=named_seed, check_thunked_output_tangent_fields=true
+        )
+
+        # A pullback may also silently drop a contribution.
+        function ignores_lazy_fields(config, f, x)
+            function back(Δ)
+                a, b = unthunk(Δ)
+                return NoTangent(), a isa AbstractThunk ? 0.0 : a + 2b
+            end
+            return f(x), back
+        end
+        @test fails() do
+            test_rrule(
+                named_pair, 3.0; rrule_f=ignores_lazy_fields, output_tangent=named_seed,
+                check_thunked_output_tangent=false, check_thunked_output_tangent_fields=true,
+            )
+        end
+    end
+
     @testset "error message about incorrectly using ZeroTangent()" begin
         foo(a, i) = a[i]
         function ChainRulesCore.rrule(::typeof(foo), a, i)
