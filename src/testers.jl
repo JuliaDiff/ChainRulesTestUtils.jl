@@ -164,6 +164,9 @@ end
    should be a differential for the output of `f`. Is set automatically if not provided.
  - `check_thunked_output_tangent=true`: also checks that passing a thunked version of the 
     output tangent to the pullback returns the same result.
+ - `check_thunked_output_tangent_fields=false`: also check the pullback with each field
+   of a `Tangent` thunked separately. Tuple and named tuple seeds are wrapped in a
+   `Tangent` for this check. This is independent of `check_thunked_output_tangent`.
  - `fdm::FiniteDifferenceMethod`: the finite differencing method to use.
  - `rrule_f=rrule`: function with an `rrule`-like API that is tested (defaults to `rrule`).
    Used for testing gradients from AD systems.
@@ -184,6 +187,7 @@ function test_rrule(
     args...;
     output_tangent=Auto(),
     check_thunked_output_tangent=true,
+    check_thunked_output_tangent_fields=false,
     fdm=_fdm,
     rrule_f=ChainRulesCore.rrule,
     check_inferred::Bool=true,
@@ -240,8 +244,27 @@ function test_rrule(
             test_approx(ad_cotangents, pullback(@thunk(ȳ)), "pulling back a thunk:"; isapprox_kwargs...)
             check_inferred && _test_inferred(pullback, @thunk(ȳ))
         end
+        if check_thunked_output_tangent_fields
+            seed = _thunk_fields(y, ȳ)
+            if seed !== nothing
+                test_approx(
+                    ad_cotangents, pullback(seed), "pulling back thunked fields:";
+                    isapprox_kwargs...,
+                )
+                check_inferred && _test_inferred(pullback, seed)
+            end
+        end
     end  # top-level testset
 end
+
+# Unlike indexing a Tangent, destructuring it can expose the individual thunks.
+_thunk_field(x) = @thunk(x)
+_thunk_field(x::AbstractThunk) = x
+
+_thunk_fields(y, dy::Tangent) = map(_thunk_field, dy)
+_thunk_fields(y::Tuple, dy::Tuple) = Tangent{typeof(y)}(map(_thunk_field, dy)...)
+_thunk_fields(y, dy::NamedTuple) = Tangent{typeof(y)}(; map(_thunk_field, dy)...)
+_thunk_fields(y, dy) = nothing
 
 """
     @maybe_inferred [Type] f(...)
