@@ -138,6 +138,17 @@ end
                 )
             end
         end
+        @testset "NamedTuple comparisons" begin
+            # Field names must match
+            @test fails(() -> test_approx((a=2, b=2), (a=2, c=2)))
+
+            # Preserve the norm-based tolerance comparison
+            x = (a=0.0, b=0.0)
+            y = (a=3.0, b=4.0)
+
+            @test fails(() -> test_approx(x, y; atol=4.5))
+            test_approx(x, y; atol=5.0)
+        end
         @testset "type negative" begin
             @test fails() do  # these have different primals so should not be equal
                 test_approx(
