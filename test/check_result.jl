@@ -142,6 +142,11 @@ end
             # Field names must match
             @test fails(() -> test_approx((a=2, b=2), (a=2, c=2)))
 
+            # Compare values by field name, regardless of field order
+            test_approx((a=1, b=2), (b=2, a=1))
+            @test fails(() -> test_approx((a=1, b=2), (b=1, a=2)))
+            @test fails(() -> test_approx((a=1, b=2), (a=1, b=2, c=3)))
+
             # Preserve the norm-based tolerance comparison
             x = (a=0.0, b=0.0)
             y = (a=3.0, b=4.0)

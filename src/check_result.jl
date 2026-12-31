@@ -154,10 +154,12 @@ end
 
 # This catches keys in NamedTuples that don't match
 function test_approx(actual::NamedTuple, expected::NamedTuple, msg=""; kwargs...)
-    if keys(actual) != keys(expected)
-        return @test_msg "$msg: field names must match" keys(actual) == keys(expected)
+    names = keys(actual)
+    if !issetequal(names, keys(expected))
+        return @test_msg "$msg: field names must match" issetequal(names, keys(expected))
     end
-    return test_approx(values(actual), values(expected), msg; kwargs...)
+    aligned = expected[names]
+    return test_approx(values(actual), values(aligned), msg; kwargs...)
 end
 
 # Generic fallback, probably a tuple or something
