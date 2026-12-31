@@ -152,6 +152,16 @@ function test_approx(x::LegacyZygoteCompTypes, y::Tangent, msg=""; kwargs...)
     return test_approx(y, x, msg; kwargs...)
 end
 
+# This catches keys in NamedTuples that don't match
+function test_approx(actual::NamedTuple, expected::NamedTuple, msg=""; kwargs...)
+    names = keys(actual)
+    if !issetequal(names, keys(expected))
+        return @test_msg "$msg: field names must match" issetequal(names, keys(expected))
+    end
+    aligned = expected[names]
+    return test_approx(values(actual), values(aligned), msg; kwargs...)
+end
+
 # Generic fallback, probably a tuple or something
 function test_approx(actual::A, expected::E, msg=""; kwargs...) where {A,E}
     if _can_pass_early(actual, expected)
